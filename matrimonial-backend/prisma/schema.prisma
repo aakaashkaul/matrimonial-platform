@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  phone            String?   @unique
+  passwordHash     String
+  role             String    @default("USER")
+  isVerified       Boolean   @default(false)
+  isActive         Boolean   @default(true)
+  lastActive       DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  profile             Profile?
+  preferences         PartnerPreferences?
+  photos              Photo[]
+  subscriptions       Subscription[]
+  sentInterests       Interest[]       @relation("SentInterests")
+  receivedInterests   Interest[]       @relation("ReceivedInterests")
+  connections1        Connection[]     @relation("User1Connections")
+  connections2        Connection[]     @relation("User2Connections")
+  sentMessages        Message[]        @relation("SentMessages")
+  receivedMessages    Message[]        @relation("ReceivedMessages")
+  notifications       Notification[]
+  verifications       Verification[]
+  blockedUsers        BlockList[]      @relation("Blocker")
+  blockedBy           BlockList[]      @relation("Blocked")
+  reportsFiled        Report[]         @relation("Reporter")
+  reportsReceived     Report[]         @relation("Reported")
+  savedSearches       SearchSave[]
+  auditLogs           AuditLog[]
+}
+
+model Profile {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Personal
+  fullName         String
+  dateOfBirth      DateTime
+  gender           String
+  height           Float    // in cm
+  weight           Float?   // in kg
+  complexion       String?
+  physicalDisability Boolean @default(false)
+
+  // Religious & Cultural
+  religion         String
+  caste            String?
+  subCaste         String?
+  gotra            String?
+  sect             String?
+  manglik          Boolean  @default(false)
+  motherTongue     String
+  nativePlace      String?
+
+  // Professional & Education
+  highestEducation String
+  instituteName    String?
+  fieldOfStudy     String?
+  occupationType   String
+  companyName      String?
+  designation      String?
+  annualIncome     String?
+  workLocation     String?
+
+  // Family
+  familyType       String?  // Nuclear/Joint
+  familyStatus     String?  // Middle/Upper-Middle/Affluent
+  fatherOccupation String?
+  motherOccupation String?
+  brothers         Int      @default(0)
+  sisters          Int      @default(0)
+  familyLocation   String?
+
+  // Lifestyle
+  diet             String?  // Veg/Non-Veg/Vegan/Jain
+  smoking          String?
+  drinking         String?
+  hobbies          String?
+  interests        String?
+
+  // Meta
+  profileCompletion Int     @default(0)
+  trustScore        Float   @default(0.0)
+  isVerified        Boolean @default(false)
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model PartnerPreferences {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  minAge           Int?
+  maxAge           Int?
+  minHeight        Float?
+  maxHeight        Float?
+  religion         String?
+  caste            String?
+  education        String?
+  incomeMin        String?
+  locationCity     String?
+  locationState    String?
+  locationCountry  String?
+  diet             String?
+  manglikPreferred Boolean?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Photo {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url              String
+  isProfile        Boolean  @default(false)
+  isVerified       Boolean  @default(false)
+  privacyLevel     String   @default("ALL") // ALL, CONNECTIONS_ONLY, BLURRED
+  order            Int      @default(0)
+  createdAt        DateTime @default(now())
+}
+
+model Interest {
+  id               String         @id @default(uuid())
+  senderId         String
+  sender           User           @relation("SentInterests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId       String
+  receiver         User           @relation("ReceivedInterests", fields: [receiverId], references: [id], onDelete: Cascade)
+  status           String         @default("PENDING")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([senderId, receiverId])
+}
+
+model Connection {
+  id               String   @id @default(uuid())
+  user1Id          String
+  user1            User     @relation("User1Connections", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2Id          String
+  user2            User     @relation("User2Connections", fields: [user2Id], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  messages         Message[]
+  @@unique([user1Id, user2Id])
+}
+
+model Message {
+  id               String     @id @default(uuid())
+  connectionId     String
+  connection       Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  senderId         String
+  sender           User       @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId       String
+  receiver         User       @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content          String
+  type             String     @default("TEXT") // TEXT, IMAGE
+  seen             Boolean    @default(false)
+  sentAt           DateTime   @default(now())
+}
+
+model Notification {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type             String   // VIEW, LIKE, MATCH, MESSAGE, ALERT
+  content          String
+  read             Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
+
+model Subscription {
+  id               String           @id @default(uuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan             String
+  startDate        DateTime         @default(now())
+  endDate          DateTime
+  paymentId        String?
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+}
+
+model Verification {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type             String   // ID, PHOTO, INCOME, EDUCATION
+  documentUrl      String
+  status           String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedAt       DateTime?
+  createdAt        DateTime @default(now())
+}
+
+model BlockList {
+  id               String   @id @default(uuid())
+  blockerId        String
+  blocker          User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId        String
+  blocked          User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+}
+
+model Report {
+  id               String   @id @default(uuid())
+  reporterId       String
+  reporter         User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedId       String
+  reported         User     @relation("Reported", fields: [reportedId], references: [id], onDelete: Cascade)
+  reason           String
+  description      String?
+  status           String   @default("OPEN") // OPEN, REVIEWED, RESOLVED
+  createdAt        DateTime @default(now())
+}
+
+model SearchSave {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  filterJson       String
+  createdAt        DateTime @default(now())
+}
+
+model SuccessStory {
+  id               String   @id @default(uuid())
+  coupleNames      String
+  story            String
+  photoUrl         String?
+  community        String?
+  approvedAt       DateTime?
+  createdAt        DateTime @default(now())
+}
+
+model AuditLog {
+  id               String   @id @default(uuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action           String
+  metadata         String?
+  timestamp        DateTime @default(now())
+}
